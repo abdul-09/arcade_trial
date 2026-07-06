@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Ball Roll Maze</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  :root{
+    --cream:#f2ead8;
+    --cream-2:#ece1c9;
+    --ink:#2c1c10;
+    --ink-soft:#4a3522;
+    --maroon:#5c2a20;
+    --maroon-dark:#3f1c15;
+    --green:#8fe38a;
+    --green-dark:#4f9c4a;
+    --tan:#e8c9a0;
+    --tan-dark:#d9ad78;
+    --wood-a:#c98a45;
+    --wood-b:#b97638;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0; padding:0; width:100%; height:100%; overflow:hidden;
+    background:#1b1310;
+    font-family:'Iowan Old Style','Palatino Linotype',Georgia,'Times New Roman',serif;
+    color:var(--ink);
+    -webkit-user-select:none; user-select:none;
+  }
+  #canvas-wrap{position:absolute; inset:0;}
+  canvas{display:block; width:100%; height:100%;}
+
+  .panel{
+    position:absolute;
+    background:linear-gradient(180deg,var(--cream),var(--cream-2));
+    border-radius:22px;
+    box-shadow:0 10px 30px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.5);
+    padding:14px 26px;
+  }
+
+  #hud-title{
+    top:22px; left:22px;
+    max-width:min(46vw,520px);
+  }
+  #hud-title .eyebrow{
+    font-family:'Helvetica Neue',Arial,sans-serif;
+    font-size:11px; letter-spacing:.14em; font-weight:700;
+    color:var(--maroon); opacity:.75; text-transform:uppercase;
+  }
+  #hud-title h1{
+    margin:2px 0 0 0; font-size:clamp(22px,3vw,34px); font-weight:400;
+    color:var(--ink); line-height:1.05; white-space:nowrap;
+  }
+
+  #hud-right{
+    top:22px; right:22px; display:flex; gap:12px; align-items:stretch;
+  }
+  .stat-box{
+    background:linear-gradient(180deg,var(--cream),var(--cream-2));
+    border-radius:16px; padding:10px 22px; text-align:center;
+    box-shadow:0 8px 22px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.5);
+    min-width:78px;
+  }
+  .stat-box .label{
+    font-family:'Helvetica Neue',Arial,sans-serif;
+    font-size:10px; letter-spacing:.12em; font-weight:700; color:var(--maroon); opacity:.7;
+  }
+  .stat-box .value{ font-size:22px; margin-top:2px; color:var(--ink); font-variant-numeric:tabular-nums;}
+  #restart-btn{
+    background:linear-gradient(180deg,var(--maroon),var(--maroon-dark));
+    color:#f3e6da; border:none; border-radius:16px; padding:0 26px;
+    font-family:'Helvetica Neue',Arial,sans-serif; font-weight:700; font-size:15px;
+    cursor:pointer; box-shadow:0 8px 22px rgba(0,0,0,.4);
+    display:flex; align-items:center; justify-content:center;
+    transition:transform .12s ease, filter .12s ease;
+  }
+  #restart-btn:hover{ filter:brightness(1.08); transform:translateY(-1px); }
+  #restart-btn:active{ transform:translateY(1px); }
+
+  #exit-btn{
+    position:absolute; top:22px; right:22px;
+    background:rgba(20,13,9,.55); color:#ece1c9; border:1px solid rgba(255,255,255,.18);
+    border-radius:12px; padding:8px 16px; font-family:'Helvetica Neue',Arial,sans-serif;
+    font-size:13px; letter-spacing:.02em; cursor:pointer; backdrop-filter:blur(6px);
+    display:flex; align-items:center; gap:6px; z-index:20;
+  }
+  #exit-btn:hover{ background:rgba(20,13,9,.75); }
+
+  #hud-right{ top:76px; }
+
+  #controls-hint{
+    bottom:22px; left:22px; display:flex; gap:14px; align-items:center;
+    max-width:420px; padding:14px 22px;
+  }
+  .keys{ display:grid; grid-template-columns:repeat(3,26px); grid-template-rows:repeat(2,26px); gap:4px; flex:none; }
+  .key{
+    background:linear-gradient(180deg,#fffaf0,#e9dcc4); border-radius:6px;
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Helvetica Neue',Arial,sans-serif; font-weight:700; font-size:12px;
+    color:var(--ink-soft); box-shadow:0 2px 0 rgba(0,0,0,.25), inset 0 1px 0 #fff;
+  }
+  .key.blank{ visibility:hidden; }
+  #controls-hint p{ margin:0; font-size:14px; line-height:1.35; color:var(--ink-soft); }
+
+  #gem-progress{
+    bottom:22px; right:22px; display:flex; align-items:center; gap:10px; padding:12px 20px;
+  }
+  .gem-dot{ width:14px; height:14px; border-radius:3px; background:#cbb999; transform:rotate(45deg); box-shadow:inset 0 0 0 1px rgba(0,0,0,.15); transition:background .25s ease, box-shadow .25s ease;}
+  .gem-dot.on{ background:#7fd4e8; box-shadow:0 0 10px 2px rgba(120,210,235,.9), inset 0 0 0 1px rgba(0,0,0,.15); }
+
+  #modal-overlay{
+    position:absolute; inset:0; display:none; align-items:center; justify-content:center;
+    background:rgba(15,9,6,.35); backdrop-filter:blur(3px); z-index:30;
+  }
+  #modal-overlay.show{ display:flex; }
+  #modal{
+    width:min(560px,88vw); background:linear-gradient(180deg,var(--cream),var(--cream-2));
+    border-radius:28px; padding:46px 50px 40px; text-align:center;
+    box-shadow:0 30px 70px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.6);
+    transform:scale(.94); opacity:0; transition:transform .28s cubic-bezier(.2,1.4,.4,1), opacity .22s ease;
+  }
+  #modal-overlay.show #modal{ transform:scale(1); opacity:1; }
+  #modal .eyebrow{
+    font-family:'Helvetica Neue',Arial,sans-serif; font-size:12px; letter-spacing:.16em;
+    font-weight:700; color:var(--maroon); opacity:.8; text-transform:uppercase;
+  }
+  #modal h2{ margin:8px 0 18px; font-size:clamp(34px,5vw,46px); font-weight:400; line-height:1.08; color:var(--ink);}
+  #modal p.body{ margin:0 auto 28px; max-width:420px; font-size:16px; line-height:1.55; color:var(--ink-soft);}
+  #modal .btn-row{ display:flex; gap:16px; justify-content:center; flex-wrap:wrap;}
+  .modal-btn{
+    border:none; border-radius:999px; padding:14px 30px; font-family:'Helvetica Neue',Arial,sans-serif;
+    font-weight:700; font-size:16px; cursor:pointer; color:var(--ink); transition:transform .12s ease, filter .12s ease;
+  }
+  .modal-btn:hover{ transform:translateY(-2px); filter:brightness(1.04); }
+  .modal-btn:active{ transform:translateY(0); }
+  .modal-btn.primary{ background:linear-gradient(180deg,#a5f0a0,var(--green-dark)); box-shadow:0 8px 20px rgba(79,156,74,.5);}
+  .modal-btn.secondary{ background:linear-gradient(180deg,var(--tan),var(--tan-dark)); box-shadow:0 8px 20px rgba(160,110,50,.35);}
+
+  #fader{
+    position:absolute; inset:0; background:#0c0805; opacity:0; pointer-events:none; transition:opacity .5s ease; z-index:25;
+  }
+  #fader.show{ opacity:1; }
+
+  #toast{
+    position:absolute; top:140px; left:50%; transform:translateX(-50%) translateY(-10px);
+    background:rgba(20,13,9,.72); color:#f2ead8; padding:10px 22px; border-radius:14px;
+    font-family:'Helvetica Neue',Arial,sans-serif; font-size:14px; letter-spacing:.02em;
+    opacity:0; pointer-events:none; transition:opacity .3s ease, transform .3s ease; z-index:15;
+  }
+  #toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+  @media (max-width:720px){
+    #hud-title{ max-width:60vw; padding:10px 18px; }
+    #hud-title h1{ font-size:18px; white-space:normal; }
+    #hud-title .eyebrow{ font-size:9px; }
+    .stat-box{ padding:8px 14px; min-width:56px; }
+    .stat-box .value{ font-size:16px; }
+    #restart-btn{ font-size:12px; padding:0 16px; }
+    #controls-hint{ padding:10px 14px; max-width:70vw; }
+    #controls-hint p{ font-size:11px; }
+    .keys{ grid-template-columns:repeat(3,20px); grid-template-rows:repeat(2,20px);}
+    #gem-progress{ padding:8px 14px; }
+    #modal{ padding:32px 26px 28px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="canvas-wrap"></div>
+<div id="fader"></div>
+
+<div class="panel" id="hud-title">
+  <div class="eyebrow">Ball Roll Maze</div>
+  <h1 id="level-name">Level 1: The First Tilt</h1>
+</div>
+
+<button id="exit-btn" title="Exit game">&#8600; exit</button>
+
+<div id="hud-right">
+  <div class="stat-box"><div class="label">GEMS</div><div class="value" id="gems-val">0/2</div></div>
+  <div class="stat-box"><div class="label">TIME</div><div class="value" id="time-val">0.0s</div></div>
+  <button id="restart-btn">Restart</button>
+</div>
+
+<div class="panel" id="controls-hint">
+  <div class="keys">
+    <div class="key blank"></div><div class="key">W</div><div class="key blank"></div>
+    <div class="key">A</div><div class="key">S</div><div class="key">D</div>
+  </div>
+  <p>Tilt the wooden board. Collect every cyan crystal, then drop into the green goal.</p>
+</div>
+
+<div class="panel" id="gem-progress"></div>
+
+<div id="toast"></div>
+
+<div id="modal-overlay">
+  <div id="modal">
+    <div class="eyebrow" id="modal-eyebrow">Ball Lost</div>
+    <h2 id="modal-title">Over the edge.</h2>
+    <p class="body" id="modal-body">The silver ball drops out of sight. Level the board, breathe, and try the route again.</p>
+    <div class="btn-row">
+      <button class="modal-btn primary" id="modal-btn-primary">Restart Level</button>
+      <button class="modal-btn secondary" id="modal-btn-secondary">Restart Level</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+"use strict";
+
+/* ============================== LEVEL DATA ============================== */
+// Board local space: half-extent 5 (10x10). Start near (-3.8, 3.5), goal near (3.8,-3.8).
+// walls: {x,z,w,d}  (w = size along local X, d = size along local Z)
+// holes: {x,z,r}
+// gems:  {x,z}
+
+const LEVELS = [
+  {
+    name: "Level 1: The First Tilt",
+    start:{x:-3.8,z:3.5},
+    goal:{x:3.8,z:-3.8},
+    walls:[
+      {x:-1.2,z:1.0,w:2.6,d:0.34},
+      {x:1.5,z:-0.5,w:0.34,d:2.6},
+      {x:3.0,z:1.2,w:2.2,d:0.34},
+    ],
+    holes:[],
+    gems:[{x:1.6,z:0.2},{x:3.6,z:-2.3}],
+  },
+  {
+    name: "Level 2: Two Dark Wells",
+    start:{x:-3.8,z:3.5},
+    goal:{x:3.8,z:-3.8},
+    walls:[
+      {x:-2.0,z:0.8,w:0.34,d:2.4},
+      {x:0.5,z:1.6,w:2.6,d:0.34},
+      {x:2.2,z:-0.3,w:0.34,d:2.6},
+    ],
+    holes:[{x:-0.3,z:-0.3,r:0.62},{x:1.7,z:-2.0,r:0.62}],
+    gems:[{x:-1.9,z:-2.0},{x:1.0,z:2.5},{x:3.4,z:-1.0}],
+  },
+  {
+    name: "Level 3: Walnut Switchback",
+    start:{x:-3.8,z:3.5},
+    goal:{x:3.8,z:-3.8},
+    walls:[
+      {x:-2.0,z:1.6,w:2.2,d:0.34},
+      {x:-0.4,z:0.0,w:0.34,d:2.6},
+      {x:1.6,z:1.4,w:2.6,d:0.34},
+      {x:2.0,z:-1.3,w:0.34,d:2.2},
+    ],
+    holes:[{x:-2.6,z:-1.0,r:0.58},{x:0.6,z:-2.1,r:0.58}],
+    gems:[{x:-2.9,z:2.6},{x:0.4,z:1.0},{x:3.4,z:-2.7}],
+  },
+  {
+    name: "Level 4: Bridgework",
+    start:{x:-3.8,z:3.5},
+    goal:{x:3.8,z:-3.8},
+    walls:[
+      {x:-2.6,z:0.5,w:0.34,d:3.0},
+      {x:-1.0,z:1.7,w:2.0,d:0.34},
+      {x:-1.0,z:-1.0,w:0.34,d:2.2},
+      {x:1.4,z:0.6,w:2.4,d:0.34},
+      {x:2.6,z:-1.6,w:0.34,d:2.2},
+    ],
+    holes:[{x:-1.8,z:-1.8,r:0.56},{x:1.0,z:1.9,r:0.56},{x:1.0,z:-1.0,r:0.56}],
+    gems:[{x:-3.2,z:2.4},{x:-0.2,z:0.4},{x:2.0,z:1.9},{x:3.4,z:-0.8}],
+  },
+  {
+    name: "Level 5: Risk Alcoves",
+    start:{x:-3.8,z:3.5},
+    goal:{x:3.8,z:-3.8},
+    walls:[
+      {x:-2.4,z:1.0,w:0.34,d:2.4},
+      {x:-1.0,z:2.0,w:2.4,d:0.34},
+      {x:-0.6,z:0.0,w:2.4,d:0.34},
+      {x:0.8,z:-1.4,w:0.34,d:2.4},
+      {x:2.2,z:0.6,w:2.4,d:0.34},
+      {x:2.9,z:-2.2,w:0.34,d:1.8},
+    ],
+    holes:[{x:-2.9,z:-1.2,r:0.55},{x:-0.6,z:-2.3,r:0.55},{x:1.7,z:1.7,r:0.55},{x:3.5,z:1.0,r:0.55}],
+    gems:[{x:-3.2,z:2.7},{x:-1.6,z:-0.4},{x:0.6,z:1.2},{x:1.8,z:-0.4},{x:3.7,z:-1.4}],
+  },
+  {
+    name: "Level 6: The Long Exhale",
+    start:{x:-3.8,z:3.5},
+    goal:{x:3.8,z:-3.8},
+    walls:[
+      {x:-2.6,z:1.6,w:2.2,d:0.34},
+      {x:-3.0,z:-0.4,w:0.34,d:2.4},
+      {x:-1.2,z:0.4,w:0.34,d:2.6},
+      {x:0.4,z:1.9,w:2.4,d:0.34},
+      {x:0.8,z:-0.8,w:0.34,d:2.4},
+      {x:2.4,z:0.6,w:2.2,d:0.34},
+      {x:2.9,z:-1.9,w:0.34,d:1.8},
+    ],
+    holes:[{x:-2.0,z:-1.7,r:0.55},{x:-0.2,z:-2.3,r:0.55},{x:1.9,z:1.9,r:0.55}],
+    gems:[{x:-3.4,z:2.7},{x:-1.9,z:1.2},{x:-0.6,z:0.6},{x:1.7,z:-0.2},{x:3.5,z:-1.0}],
+  },
+];
+
+const BOARD_HALF = 5;
+const BALL_RADIUS = 0.3;
+const WALL_HEIGHT = 0.6;
+const MAX_TILT = 0.32;         // radians
+const TILT_SPEED = 3.2;        // rad/sec approach speed
+const TILT_FORCE = 9.0;        // acceleration scale
+const DAMPING = 0.992;
+const RESTITUTION = 0.55;
+const FALL_EDGE = BOARD_HALF - BALL_RADIUS*0.4;
+
+/* ============================== THREE SETUP ============================== */
+const wrap = document.getElementById('canvas-wrap');
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:false});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+wrap.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1b1310);
+scene.fog = new THREE.Fog(0x1b1310, 16, 34);
+
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth/window.innerHeight, 0.1, 100);
+function positionCamera(){
+  camera.position.set(0, 11.5, 9.5);
+  camera.lookAt(0, -0.3, -0.4);
+}
+positionCamera();
+
+// lights
+const hemi = new THREE.HemisphereLight(0xfff2df, 0x140d09, 0.55);
+scene.add(hemi);
+const key = new THREE.DirectionalLight(0xffe9c8, 1.05);
+key.position.set(6, 12, 6);
+key.castShadow = true;
+key.shadow.mapSize.set(2048,2048);
+key.shadow.camera.left = -9; key.shadow.camera.right = 9;
+key.shadow.camera.top = 9; key.shadow.camera.bottom = -9;
+key.shadow.camera.near = 1; key.shadow.camera.far = 30;
+key.shadow.bias = -0.0015;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x88aaff, 0.18);
+rim.position.set(-8,6,-6);
+scene.add(rim);
+
+
+const boardGroup = new THREE.Group();
+scene.add(boardGroup);
+
+// board surface: checkerboard-ish alternating wood plank stripes (4x4 grid)
+const boardSize = BOARD_HALF*2;
+const segs = 4;
+const boardMat_a = new THREE.MeshStandardMaterial({color:0xc98a45, roughness:0.62, metalness:0.04});
+const boardMat_b = new THREE.MeshStandardMaterial({color:0xb97638, roughness:0.62, metalness:0.04});
+const boardMesh = new THREE.Group();
+const cell = boardSize/segs;
+for(let i=0;i<segs;i++){
+  for(let j=0;j<segs;j++){
+    const mat = ((i+j)%2===0) ? boardMat_a : boardMat_b;
+    const geo = new THREE.BoxGeometry(cell, 0.4, cell);
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(-BOARD_HALF+cell*i+cell/2, -0.2, -BOARD_HALF+cell*j+cell/2);
+    m.receiveShadow = true;
+    boardMesh.add(m);
+  }
+}
+boardGroup.add(boardMesh);
+
+// thin border lip
+const lipMat = new THREE.MeshStandardMaterial({color:0x5b3a22, roughness:0.7});
+const lipGeo = new THREE.BoxGeometry(boardSize+0.3, 0.15, 0.22);
+for(let s=0;s<4;s++){
+  const lip = new THREE.Mesh(lipGeo, lipMat);
+  const half = BOARD_HALF+0.05;
+  if(s===0){ lip.position.set(0,-0.05,-half); }
+  if(s===1){ lip.position.set(0,-0.05, half); }
+  if(s===2){ lip.rotation.y = Math.PI/2; lip.position.set(-half,-0.05,0); }
+  if(s===3){ lip.rotation.y = Math.PI/2; lip.position.set(half,-0.05,0); }
+  lip.receiveShadow = true;
+  boardGroup.add(lip);
+}
+
+/* walls, holes, gems, goal, ball are (re)built per level */
+let wallMeshes = [], holeMeshes = [], gemMeshes = [], goalMesh = null, ballMesh = null;
+let wallData = [], holeData = [], gemData = [];
+
+const wallMat = new THREE.MeshStandardMaterial({color:0x5c2a1c, roughness:0.55, metalness:0.05});
+const holeMat = new THREE.MeshStandardMaterial({color:0x0b0705, roughness:0.9});
+const gemMat = new THREE.MeshPhysicalMaterial({color:0x9fe9f2, transparent:true, opacity:0.92, roughness:0.05, metalness:0.1, transmission:0.35, thickness:0.4, clearcoat:1});
+const ballMat = new THREE.MeshStandardMaterial({color:0x1a1a1a, roughness:0.28, metalness:0.55});
+
+function clearLevelObjects(){
+  [...wallMeshes, ...holeMeshes, ...gemMeshes].forEach(m=>boardGroup.remove(m));
+  if(goalMesh){ boardGroup.remove(goalMesh); goalMesh=null; }
+  if(ballMesh){ boardGroup.remove(ballMesh); ballMesh=null; }
+  wallMeshes=[]; holeMeshes=[]; gemMeshes=[];
+  wallData=[]; holeData=[]; gemData=[];
+}
+
+function buildLevel(idx){
+  clearLevelObjects();
+  const lvl = LEVELS[idx];
+
+  // walls
+  lvl.walls.forEach(w=>{
+    const geo = new THREE.BoxGeometry(w.w, WALL_HEIGHT, w.d);
+    const m = new THREE.Mesh(geo, wallMat);
+    m.position.set(w.x, WALL_HEIGHT/2 - 0.02, w.z);
+    m.castShadow = true; m.receiveShadow = true;
+    boardGroup.add(m);
+    wallMeshes.push(m);
+    wallData.push({x:w.x, z:w.z, hw:w.w/2, hd:w.d/2});
+  });
+
+  // holes (dark cylinders sunk into board + torus rim)
+  lvl.holes.forEach(h=>{
+    const geo = new THREE.CylinderGeometry(h.r, h.r*0.92, 0.42, 28);
+    const m = new THREE.Mesh(geo, holeMat);
+    m.position.set(h.x, -0.18, h.z);
+    m.receiveShadow = true;
+    boardGroup.add(m);
+    const ringGeo = new THREE.TorusGeometry(h.r*1.0, 0.02, 8, 32);
+    const ring = new THREE.Mesh(ringGeo, new THREE.MeshStandardMaterial({color:0x2b1a10}));
+    ring.rotation.x = Math.PI/2;
+    ring.position.set(h.x, 0.005, h.z);
+    boardGroup.add(ring);
+    holeMeshes.push(m, ring);
+    holeData.push({x:h.x, z:h.z, r:h.r});
+  });
+
+  // gems (octahedrons, floating + spinning)
+  lvl.gems.forEach(g=>{
+    const geo = new THREE.OctahedronGeometry(0.22, 0);
+    const m = new THREE.Mesh(geo, gemMat);
+    m.position.set(g.x, 0.42, g.z);
+    m.castShadow = true;
+    m.userData.baseY = 0.42;
+    m.userData.spin = 0.6 + Math.random()*0.4;
+    m.userData.bob = Math.random()*Math.PI*2;
+    boardGroup.add(m);
+    gemMeshes.push(m);
+    gemData.push({x:g.x, z:g.z, collected:false, mesh:m});
+  });
+
+  // goal (glowing ring + light)
+  const goalGroup = new THREE.Group();
+  const goalBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.55,0.55,0.05,32),
+    new THREE.MeshStandardMaterial({color:0xdcefc0, emissive:0x9fe38a, emissiveIntensity:0.5, roughness:0.4})
+  );
+  goalBase.position.y = 0.03;
+  goalGroup.add(goalBase);
+  const glow = new THREE.PointLight(0xbdf59a, 1.1, 3.2, 2);
+  glow.position.set(0,0.5,0);
+  goalGroup.add(glow);
+  const glowSprite = makeGlowSprite();
+  glowSprite.position.set(0,0.35,0);
+  glowSprite.scale.set(2.2,2.2,2.2);
+  goalGroup.add(glowSprite);
+  goalGroup.position.set(lvl.goal.x, 0, lvl.goal.z);
+  boardGroup.add(goalGroup);
+  goalMesh = goalGroup;
+
+  // ball
+  const bg = new THREE.SphereGeometry(BALL_RADIUS, 28, 20);
+  ballMesh = new THREE.Mesh(bg, ballMat);
+  ballMesh.castShadow = true;
+  ballMesh.position.set(lvl.start.x, BALL_RADIUS, lvl.start.z);
+  boardGroup.add(ballMesh);
+
+  gemsNeeded = lvl.gems.length;
+  gemsCollected = 0;
+  updateGemHud();
+  document.getElementById('level-name').textContent = lvl.name;
+}
+
+function makeGlowSprite(){
+  const c = document.createElement('canvas'); c.width=128; c.height=128;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createRadialGradient(64,64,0,64,64,64);
+  grad.addColorStop(0,'rgba(220,255,190,0.85)');
+  grad.addColorStop(0.4,'rgba(190,240,150,0.35)');
+  grad.addColorStop(1,'rgba(190,240,150,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0,0,128,128);
+  const tex = new THREE.CanvasTexture(c);
+  const mat = new THREE.SpriteMaterial({map:tex, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending});
+  return new THREE.Sprite(mat);
+}
+
+
+let currentLevel = 0;
+let gemsNeeded = 0, gemsCollected = 0;
+let sessionTime = 0;       // total elapsed time across whole run
+let running = false;       // false while modal shown / transitioning
+let ballFalling = false;
+let ballVel = {x:0, z:0};
+let ballLocalPos = {x:0, z:0};
+let tiltX = 0, tiltZ = 0;
+const keys = {w:false,a:false,s:false,d:false};
+
+function updateGemHud(){
+  document.getElementById('gems-val').textContent = gemsCollected+'/'+gemsNeeded;
+  const wrapEl = document.getElementById('gem-progress');
+  wrapEl.innerHTML = '';
+  for(let i=0;i<gemsNeeded;i++){
+    const d = document.createElement('div');
+    d.className = 'gem-dot' + (i<gemsCollected?' on':'');
+    wrapEl.appendChild(d);
+  }
+}
+
+function startLevel(idx, resetTimeIfFirst){
+  currentLevel = idx;
+  buildLevel(idx);
+  ballVel.x=0; ballVel.z=0;
+  ballLocalPos.x = LEVELS[idx].start.x;
+  ballLocalPos.z = LEVELS[idx].start.z;
+  tiltX = 0; tiltZ = 0;
+  boardGroup.rotation.x = 0; boardGroup.rotation.z = 0;
+  ballFalling = false;
+  running = true;
+  hideModal();
+}
+
+function restartLevel(){
+  startLevel(currentLevel);
+}
+
+function goToNextLevel(){
+  if(currentLevel+1 < LEVELS.length){
+    startLevel(currentLevel+1);
+  } else {
+    startLevel(0);
+    sessionTime = 0;
+  }
+}
+
+
+window.addEventListener('keydown', (e)=>{
+  switch(e.key.toLowerCase()){
+    case 'w': case 'arrowup': keys.w=true; e.preventDefault(); break;
+    case 's': case 'arrowdown': keys.s=true; e.preventDefault(); break;
+    case 'a': case 'arrowleft': keys.a=true; e.preventDefault(); break;
+    case 'd': case 'arrowright': keys.d=true; e.preventDefault(); break;
+  }
+});
+window.addEventListener('keyup', (e)=>{
+  switch(e.key.toLowerCase()){
+    case 'w': case 'arrowup': keys.w=false; break;
+    case 's': case 'arrowdown': keys.s=false; break;
+    case 'a': case 'arrowleft': keys.a=false; break;
+    case 'd': case 'arrowright': keys.d=false; break;
+  }
+});
+// prevent scrolling with arrow keys/space on mobile focus loss issues
+window.addEventListener('blur', ()=>{ keys.w=keys.a=keys.s=keys.d=false; });
+
+
+const overlay = document.getElementById('modal-overlay');
+const modalEyebrow = document.getElementById('modal-eyebrow');
+const modalTitle = document.getElementById('modal-title');
+const modalBody = document.getElementById('modal-body');
+const btnPrimary = document.getElementById('modal-btn-primary');
+const btnSecondary = document.getElementById('modal-btn-secondary');
+
+function showModal(cfg){
+  modalEyebrow.textContent = cfg.eyebrow;
+  modalTitle.textContent = cfg.title;
+  modalBody.textContent = cfg.body;
+  btnPrimary.textContent = cfg.primaryLabel;
+  btnSecondary.textContent = cfg.secondaryLabel;
+  btnPrimary.onclick = cfg.onPrimary;
+  btnSecondary.onclick = cfg.onSecondary;
+  overlay.classList.add('show');
+  running = false;
+}
+function hideModal(){ overlay.classList.remove('show'); }
+
+const LOSE_MESSAGES_EDGE = {
+  title: "Over the edge.",
+  body: "The silver ball drops out of sight. Level the board, breathe, and try the route again."
+};
+const LOSE_MESSAGES_HOLE = {
+  title: "Swallowed by the dark.",
+  body: "The silver ball drops out of sight. Level the board, breathe, and try the route again."
+};
+
+function onBallLost(cause){
+  if(ballFalling) return;
+  ballFalling = true;
+  running = false;
+  const msg = cause==='hole' ? LOSE_MESSAGES_HOLE : LOSE_MESSAGES_EDGE;
+  // small fall animation before showing modal
+  let t=0;
+  const fallInterval = setInterval(()=>{
+    t += 0.03;
+    ballMesh.position.y -= 0.05 + t*0.05;
+    ballMesh.scale.multiplyScalar(0.94);
+    if(t>0.6){
+      clearInterval(fallInterval);
+      showModal({
+        eyebrow:"Ball Lost",
+        title: msg.title,
+        body: msg.body,
+        primaryLabel:"Restart Level",
+        secondaryLabel:"Restart Level",
+        onPrimary: restartLevel,
+        onSecondary: restartLevel,
+      });
+    }
+  }, 16);
+}
+
+function onLevelComplete(){
+  running = false;
+  const isFinal = (currentLevel === LEVELS.length-1);
+  const totalTimeStr = sessionTime.toFixed(1)+'s';
+  if(isFinal){
+    showModal({
+      eyebrow:"Level Complete",
+      title:"The maze is mastered.",
+      body:"You finished every board. Final level time: "+totalTimeStr+".",
+      primaryLabel:"Play Again",
+      secondaryLabel:"Replay Level",
+      onPrimary:()=>{ sessionTime=0; startLevel(0); },
+      onSecondary:()=>{ restartLevel(); },
+    });
+  } else {
+    showModal({
+      eyebrow:"Level Complete",
+      title:"Onward.",
+      body:"Board cleared with "+gemsCollected+" gem"+(gemsCollected===1?'':'s')+" collected. Time so far: "+totalTimeStr+".",
+      primaryLabel:"Next Level",
+      secondaryLabel:"Replay Level",
+      onPrimary: goToNextLevel,
+      onSecondary: restartLevel,
+    });
+  }
+}
+
+document.getElementById('restart-btn').addEventListener('click', restartLevel);
+document.getElementById('exit-btn').addEventListener('click', ()=>{
+  showToast("There's nowhere to exit to in this demo \u2014 keep rolling!");
+});
+
+let toastTimer = null;
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 2200);
+}
+
+
+function resolveWallCollision(wall){
+  const closestX = Math.max(wall.x-wall.hw, Math.min(ballLocalPos.x, wall.x+wall.hw));
+  const closestZ = Math.max(wall.z-wall.hd, Math.min(ballLocalPos.z, wall.z+wall.hd));
+  const dx = ballLocalPos.x - closestX;
+  const dz = ballLocalPos.z - closestZ;
+  const distSq = dx*dx+dz*dz;
+  if(distSq < BALL_RADIUS*BALL_RADIUS){
+    let dist = Math.sqrt(distSq);
+    let nx, nz;
+    if(dist < 1e-5){
+      // center inside box: push out along smallest penetration axis
+      const penLeft = (ballLocalPos.x - (wall.x-wall.hw));
+      const penRight = ((wall.x+wall.hw) - ballLocalPos.x);
+      const penTop = (ballLocalPos.z - (wall.z-wall.hd));
+      const penBot = ((wall.z+wall.hd) - ballLocalPos.z);
+      const minPen = Math.min(penLeft,penRight,penTop,penBot);
+      if(minPen===penLeft){ nx=-1; nz=0; }
+      else if(minPen===penRight){ nx=1; nz=0; }
+      else if(minPen===penTop){ nx=0; nz=-1; }
+      else { nx=0; nz=1; }
+      dist = 0;
+    } else {
+      nx = dx/dist; nz = dz/dist;
+    }
+    const overlap = BALL_RADIUS - dist;
+    ballLocalPos.x += nx*overlap;
+    ballLocalPos.z += nz*overlap;
+    const vn = ballVel.x*nx + ballVel.z*nz;
+    if(vn < 0){
+      ballVel.x -= (1+RESTITUTION)*vn*nx;
+      ballVel.z -= (1+RESTITUTION)*vn*nz;
+    }
+  }
+}
+
+function physicsStep(dt){
+  // smooth tilt toward target based on keys
+  let targetX = 0, targetZ = 0;
+  if(keys.w) targetX = -MAX_TILT;
+  if(keys.s) targetX = MAX_TILT;
+  if(keys.a) targetZ = MAX_TILT;
+  if(keys.d) targetZ = -MAX_TILT;
+
+  const lerpAmt = Math.min(1, TILT_SPEED*dt);
+  tiltX += (targetX - tiltX) * lerpAmt;
+  tiltZ += (targetZ - tiltZ) * lerpAmt;
+  boardGroup.rotation.x = tiltX;
+  boardGroup.rotation.z = tiltZ;
+
+  if(ballFalling){ return; }
+
+  // acceleration derived from tilt (see derivation: +rotX -> +z accel, +rotZ -> -x accel)
+  const ax = -TILT_FORCE * tiltZ;
+  const az = TILT_FORCE * tiltX;
+  ballVel.x += ax*dt;
+  ballVel.z += az*dt;
+  ballVel.x *= DAMPING;
+  ballVel.z *= DAMPING;
+
+  ballLocalPos.x += ballVel.x*dt;
+  ballLocalPos.z += ballVel.z*dt;
+
+  // wall collisions
+  for(let i=0;i<wallData.length;i++){
+    resolveWallCollision(wallData[i]);
+  }
+
+  // rolling rotation visual
+  const speed = Math.sqrt(ballVel.x*ballVel.x + ballVel.z*ballVel.z);
+  if(speed > 0.0005){
+    const axis = new THREE.Vector3(ballVel.z, 0, -ballVel.x);
+    if(axis.lengthSq() > 1e-8){
+      axis.normalize();
+      const angle = (speed*dt)/BALL_RADIUS;
+      ballMesh.rotateOnWorldAxis(axis, angle);
+    }
+  }
+
+  ballMesh.position.x = ballLocalPos.x;
+  ballMesh.position.z = ballLocalPos.z;
+  ballMesh.position.y = BALL_RADIUS;
+
+  // gem collection
+  for(const g of gemData){
+    if(!g.collected){
+      const dx = ballLocalPos.x-g.x, dz = ballLocalPos.z-g.z;
+      if(dx*dx+dz*dz < (BALL_RADIUS+0.28)*(BALL_RADIUS+0.28)){
+        g.collected = true;
+        gemsCollected++;
+        updateGemHud();
+        collectGemFX(g.mesh);
+      }
+    }
+  }
+
+  // hole check
+  for(const h of holeData){
+    const dx = ballLocalPos.x-h.x, dz = ballLocalPos.z-h.z;
+    if(Math.sqrt(dx*dx+dz*dz) < h.r*0.72){
+      onBallLost('hole');
+      return;
+    }
+  }
+
+  // goal check
+  if(gemsCollected >= gemsNeeded){
+    const lvl = LEVELS[currentLevel];
+    const dx = ballLocalPos.x-lvl.goal.x, dz = ballLocalPos.z-lvl.goal.z;
+    if(Math.sqrt(dx*dx+dz*dz) < 0.55){
+      onLevelComplete();
+      return;
+    }
+  }
+
+  // edge fall check
+  if(Math.abs(ballLocalPos.x) > FALL_EDGE || Math.abs(ballLocalPos.z) > FALL_EDGE){
+    onBallLost('edge');
+    return;
+  }
+}
+
+function collectGemFX(mesh){
+  boardGroup.remove(mesh);
+  const idx = gemMeshes.indexOf(mesh);
+  if(idx>=0) gemMeshes.splice(idx,1);
+  showToast("Crystal collected \u2014 "+gemsCollected+"/"+gemsNeeded);
+}
+
+
+function onResize(){
+  const w = window.innerWidth, h = window.innerHeight;
+  camera.aspect = w/h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w,h);
+}
+window.addEventListener('resize', onResize);
+onResize();
+
+
+let lastT = performance.now();
+function animate(now){
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.033, (now-lastT)/1000);
+  lastT = now;
+
+  if(running){
+    sessionTime += dt;
+    document.getElementById('time-val').textContent = sessionTime.toFixed(1)+'s';
+  }
+
+  physicsStep(running || ballFalling ? dt : 0);
+
+  // animate gems (bob + spin)
+  const t = now/1000;
+  gemMeshes.forEach(m=>{
+    m.rotation.y = t*m.userData.spin*2;
+    m.position.y = m.userData.baseY + Math.sin(t*1.6 + m.userData.bob)*0.06;
+  });
+
+  renderer.render(scene, camera);
+}
+
+
+startLevel(0);
+requestAnimationFrame(animate);
+
+})();
+</script>
+</body>
+</html>
